@@ -1,0 +1,1642 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0a0f1e">
+<title>MedScan+ — Presentation Speech Teleprompter</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --primary: #0a2540;
+    --primary-light: #1e3a5f;
+    --accent: #14b8a6;
+    --accent-glow: rgba(20, 184, 166, 0.12);
+    --warning: #f59e0b;
+    --danger: #ef4444;
+    --bg: #0a0f1e;
+    --surface: #131a2e;
+    --surface-2: #1a2238;
+    --text: #f1f5f9;
+    --text-muted: #94a3b8;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  html, body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Inter', -apple-system, sans-serif;
+    height: 100%;
+    overflow: hidden;
+  }
+
+  /* ---------- TOP TOOLBAR ---------- */
+  .toolbar {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    background: var(--surface);
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+    padding: 10px 14px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    z-index: 100;
+    transition: transform 0.3s ease;
+    backdrop-filter: blur(12px);
+    flex-wrap: wrap;
+  }
+
+  .toolbar.hidden { transform: translateY(-100%); }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-weight: 800;
+    font-size: 15px;
+    color: var(--accent);
+    flex-shrink: 0;
+  }
+
+  .brand-dot {
+    width: 30px; height: 30px;
+    background: var(--accent);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--bg);
+    font-weight: 900;
+    font-size: 13px;
+    flex-shrink: 0;
+  }
+
+  .toolbar-spacer { flex: 1; }
+
+  .control-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--bg);
+    padding: 5px 9px;
+    border-radius: 8px;
+    border: 1px solid rgba(255,255,255,0.06);
+  }
+
+  .control-label {
+    font-size: 10px;
+    color: var(--text-muted);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  .btn {
+    background: var(--bg);
+    border: 1px solid rgba(255,255,255,0.08);
+    color: var(--text);
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.15s ease;
+    font-size: 15px;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+
+  .btn:hover { background: var(--primary-light); border-color: var(--accent); color: var(--accent); }
+  .btn:active { transform: scale(0.94); }
+  .btn.primary { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+  .btn.primary:hover { background: #0d9488; color: var(--bg); }
+  .btn.active { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+
+  .speed-slider {
+    width: 80px;
+    -webkit-appearance: none;
+    appearance: none;
+    height: 4px;
+    background: rgba(255,255,255,0.1);
+    border-radius: 2px;
+    outline: none;
+    cursor: pointer;
+  }
+
+  .speed-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 16px; height: 16px;
+    background: var(--accent);
+    border-radius: 50%;
+    cursor: pointer;
+    box-shadow: 0 0 8px rgba(20, 184, 166, 0.5);
+  }
+
+  .speed-slider::-moz-range-thumb {
+    width: 16px; height: 16px;
+    background: var(--accent);
+    border-radius: 50%;
+    cursor: pointer;
+    border: none;
+  }
+
+  .speed-value {
+    font-size: 13px;
+    font-weight: 800;
+    color: var(--accent);
+    min-width: 22px;
+    text-align: center;
+  }
+
+  /* ---------- SPEECH CONTAINER ---------- */
+  .speech-container {
+    position: absolute;
+    top: 0; left: 0; right: 0; bottom: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    scroll-behavior: auto;
+    padding: 100px 5vw 180px;
+  }
+
+  .speech-container::-webkit-scrollbar { width: 0; display: none; }
+  .speech-container { scrollbar-width: none; }
+
+  .speech-content {
+    max-width: 880px;
+    margin: 0 auto;
+    font-size: 32px;
+    line-height: 1.65;
+    font-weight: 500;
+    color: var(--text);
+    letter-spacing: -0.2px;
+    transition: font-size 0.2s ease;
+  }
+
+  .speech-content p { margin-bottom: 22px; }
+
+  /* ---------- STAGE DIRECTIONS ---------- */
+  .stage {
+    display: block;
+    color: var(--warning);
+    font-style: italic;
+    font-size: 0.62em;
+    text-align: center;
+    margin: 26px 0;
+    letter-spacing: 0.5px;
+    font-weight: 600;
+    opacity: 0.85;
+  }
+
+  /* ---------- SLIDE DIVIDER ---------- */
+  .slide-divider {
+    margin: 44px 0 28px;
+    padding: 16px 20px;
+    background: var(--surface);
+    border-left: 5px solid var(--accent);
+    border-radius: 0 14px 14px 0;
+  }
+
+  .slide-num {
+    display: block;
+    font-size: 12px;
+    color: var(--accent);
+    font-weight: 800;
+    letter-spacing: 2.5px;
+    margin-bottom: 6px;
+  }
+
+  .slide-title {
+    display: block;
+    font-size: 0.85em;
+    font-weight: 800;
+    color: var(--text);
+    line-height: 1.3;
+  }
+
+  /* ---------- POINT HEADINGS (sub-parts) ---------- */
+  .point-heading {
+    display: block;
+    font-weight: 800;
+    color: var(--text);
+    font-size: 0.8em;
+    margin: 26px 0 10px;
+    padding-left: 14px;
+    border-left: 4px solid var(--accent);
+    line-height: 1.4;
+  }
+
+  .point-heading.warn { border-left-color: var(--warning); }
+  .point-heading.danger { border-left-color: var(--danger); }
+
+  /* ---------- MODULE LIST ---------- */
+  .module-list {
+    margin: 20px 0 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .module-item {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+
+  /* ---------- HIGHLIGHTS ---------- */
+  .highlight-stat {
+    display: inline-block;
+    background: rgba(245, 158, 11, 0.15);
+    border: 1px solid var(--warning);
+    color: var(--warning);
+    padding: 1px 10px;
+    border-radius: 6px;
+    font-weight: 800;
+  }
+
+  .highlight-stat.danger {
+    background: rgba(239, 68, 68, 0.15);
+    border-color: var(--danger);
+    color: var(--danger);
+  }
+
+  .highlight-stat.success {
+    background: rgba(20, 184, 166, 0.18);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .module-pill {
+    display: inline-block;
+    background: var(--accent);
+    color: var(--bg);
+    padding: 3px 14px;
+    border-radius: 20px;
+    font-weight: 900;
+    font-size: 0.85em;
+    letter-spacing: 1px;
+    box-shadow: 0 0 16px rgba(20, 184, 166, 0.3);
+  }
+
+  .key-phrase {
+    color: var(--accent);
+    font-weight: 700;
+  }
+
+  .title-line {
+    color: var(--accent);
+    font-weight: 900;
+    font-size: 1.1em;
+    display: inline-block;
+    padding-bottom: 2px;
+    border-bottom: 2px solid var(--accent);
+  }
+
+  .tagline {
+    text-align: center;
+    font-size: 1.2em;
+    font-weight: 800;
+    color: var(--accent);
+    line-height: 1.55;
+    padding: 30px 24px;
+    background: var(--accent-glow);
+    border: 2px solid var(--accent);
+    border-radius: 16px;
+    margin: 36px 0;
+    box-shadow: 0 0 40px rgba(20, 184, 166, 0.15);
+  }
+
+  .thanks {
+    text-align: center;
+    font-size: 1.3em;
+    font-weight: 800;
+    color: var(--text);
+    margin-top: 32px;
+    letter-spacing: 1px;
+  }
+
+  /* ---------- END OF SPEECH MARKER ---------- */
+  .end-divider {
+    text-align: center;
+    margin: 44px 0;
+    padding: 18px;
+    border: 1px dashed rgba(255,255,255,0.25);
+    border-radius: 14px;
+    color: var(--text-muted);
+    font-size: 15px;
+    font-weight: 800;
+    letter-spacing: 3px;
+  }
+
+  /* ---------- Q&A CARDS ---------- */
+  .qa-card {
+    background: var(--surface);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 14px;
+    padding: 18px 20px;
+    margin-bottom: 16px;
+  }
+
+  .qa-q {
+    color: var(--accent);
+    font-weight: 800;
+    font-size: 0.62em;
+    margin-bottom: 10px;
+    line-height: 1.45;
+  }
+
+  .qa-a {
+    font-size: 0.56em;
+    color: var(--text);
+    line-height: 1.65;
+    font-weight: 500;
+  }
+
+  .qa-a .key-phrase { font-weight: 700; }
+
+  /* ---------- TIP CARDS ---------- */
+  .tip-card {
+    background: var(--surface);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 14px;
+    padding: 18px 20px;
+    margin-bottom: 16px;
+  }
+
+  .tip-title {
+    color: var(--warning);
+    font-weight: 800;
+    font-size: 0.62em;
+    margin-bottom: 10px;
+  }
+
+  .tip-body {
+    font-size: 0.56em;
+    color: var(--text);
+    line-height: 1.7;
+    font-weight: 500;
+  }
+
+  .tip-body strong { color: var(--accent); font-weight: 700; }
+
+  /* ---------- PROGRESS BAR ---------- */
+  .progress-bar {
+    position: fixed;
+    bottom: 0; left: 0; right: 0;
+    height: 4px;
+    background: rgba(255,255,255,0.04);
+    z-index: 90;
+  }
+
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), #0d9488);
+    width: 0%;
+    transition: width 0.1s linear;
+    box-shadow: 0 0 10px rgba(20, 184, 166, 0.6);
+  }
+
+  /* ---------- READING GUIDE ---------- */
+  .reading-guide {
+    position: fixed;
+    top: 45%;
+    left: 0; right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(20, 184, 166, 0.4), transparent);
+    z-index: 80;
+    pointer-events: none;
+    display: none;
+  }
+  .reading-guide.active { display: block; }
+
+  /* ---------- START OVERLAY ---------- */
+  .start-overlay {
+    position: fixed;
+    inset: 0;
+    background: var(--bg);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 200;
+    padding: 24px;
+    text-align: center;
+    transition: opacity 0.4s ease;
+  }
+
+  .start-overlay.hidden { opacity: 0; pointer-events: none; }
+
+  .start-logo {
+    width: 80px; height: 80px;
+    background: var(--accent);
+    border-radius: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 24px;
+    color: var(--bg);
+    font-weight: 900;
+    font-size: 30px;
+    box-shadow: 0 12px 40px rgba(20, 184, 166, 0.4);
+  }
+
+  .start-title {
+    font-size: 25px;
+    font-weight: 800;
+    color: var(--text);
+    margin-bottom: 8px;
+  }
+
+  .start-sub {
+    color: var(--text-muted);
+    margin-bottom: 28px;
+    font-size: 14px;
+    line-height: 1.6;
+  }
+
+  .start-btn {
+    background: var(--accent);
+    color: var(--bg);
+    border: none;
+    padding: 14px 36px;
+    border-radius: 12px;
+    font-size: 17px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    box-shadow: 0 8px 24px rgba(20, 184, 166, 0.3);
+  }
+
+  .start-btn:hover { transform: translateY(-2px); box-shadow: 0 12px 32px rgba(20, 184, 166, 0.4); }
+  .start-btn:active { transform: translateY(0); }
+
+  .start-hint {
+    margin-top: 22px;
+    color: var(--text-muted);
+    font-size: 12px;
+    line-height: 1.9;
+  }
+
+  kbd {
+    background: var(--surface);
+    padding: 2px 7px;
+    border-radius: 4px;
+    font-family: 'SF Mono', monospace;
+    font-size: 11px;
+    color: var(--accent);
+    border: 1px solid rgba(255,255,255,0.1);
+    font-weight: 600;
+  }
+
+  /* ---------- PAUSED INDICATOR ---------- */
+  .paused-indicator {
+    position: fixed;
+    top: 70px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--warning);
+    color: var(--bg);
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 700;
+    z-index: 95;
+    display: none;
+    box-shadow: 0 4px 12px rgba(245, 158, 11, 0.4);
+  }
+  .paused-indicator.active { display: block; animation: pulse 1.5s ease infinite; }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.6; }
+  }
+
+  /* ---------- JUMP SHEET (Bottom sheet) ---------- */
+  .jump-sheet {
+    position: fixed;
+    inset: 0;
+    z-index: 300;
+    display: none;
+  }
+
+  .jump-sheet.open { display: block; }
+
+  .jump-backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(0,0,0,0.65);
+  }
+
+  .jump-panel {
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    background: var(--surface);
+    border-radius: 20px 20px 0 0;
+    padding: 20px 20px 28px;
+    max-height: 75vh;
+    overflow-y: auto;
+    animation: slideUp 0.25s ease;
+    border-top: 1px solid rgba(255,255,255,0.08);
+    max-width: 560px;
+    margin: 0 auto;
+  }
+
+  @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+
+  .jump-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 16px;
+  }
+
+  .jump-title {
+    font-weight: 800;
+    color: var(--text);
+    font-size: 16px;
+  }
+
+  .jump-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+  }
+
+  .jump-btn {
+    background: var(--bg);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 10px;
+    padding: 12px 8px;
+    color: var(--accent);
+    font-weight: 800;
+    font-size: 14px;
+    cursor: pointer;
+    text-align: center;
+    transition: all 0.15s;
+    font-family: inherit;
+  }
+
+  .jump-btn small {
+    display: block;
+    color: var(--text-muted);
+    font-size: 10px;
+    font-weight: 600;
+    margin-top: 4px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .jump-btn:hover { border-color: var(--accent); background: var(--surface-2); }
+  .jump-btn:active { transform: scale(0.95); }
+
+  .jump-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-top: 10px;
+  }
+
+  /* ---------- MOBILE RESPONSIVE ---------- */
+  @media (max-width: 640px) {
+    .speech-content { font-size: 25px; line-height: 1.6; }
+    .speech-container { padding: 150px 4vw 140px; }
+    .toolbar { padding: 8px 8px; gap: 5px; }
+    .brand span { display: none; }
+    .brand-dot { width: 26px; height: 26px; font-size: 11px; }
+    .control-group { padding: 4px 6px; gap: 4px; }
+    .control-label { display: none; }
+    .btn { width: 31px; height: 31px; font-size: 13px; }
+    .speed-slider { width: 56px; }
+    .tagline { font-size: 1.1em; padding: 24px 16px; }
+    .start-title { font-size: 21px; }
+    .slide-divider { margin: 36px 0 22px; padding: 13px 16px; }
+    .jump-grid { grid-template-columns: repeat(3, 1fr); }
+  }
+
+  @media (max-width: 380px) {
+    .speech-content { font-size: 22px; }
+    .jump-grid { grid-template-columns: repeat(2, 1fr); }
+  }
+
+  /* ---------- MIRROR MODE ---------- */
+  body.mirror .speech-container { transform: scaleX(-1); }
+  body.mirror .reading-guide { transform: scaleX(-1); }
+</style>
+</head>
+<body>
+
+<!-- ===== START OVERLAY ===== -->
+<div class="start-overlay" id="startOverlay">
+  <div class="start-logo">M+</div>
+  <div class="start-title">MedScan+ Presentation Speech</div>
+  <div class="start-sub">12 Slides &bull; Q&amp;A Prep &bull; Rajasthan Ideathon 2026</div>
+  <button class="start-btn" onclick="startSpeech()">Start Speech</button>
+  <div class="start-hint">
+    <kbd>Space</kbd> Play / Pause &nbsp;&bull;&nbsp; <kbd>&uarr;</kbd> <kbd>&darr;</kbd> Speed<br>
+    <kbd>+</kbd> <kbd>&minus;</kbd> Font Size &nbsp;&bull;&nbsp; <kbd>J</kbd> Jump to Slide
+  </div>
+</div>
+
+<!-- ===== TOOLBAR ===== -->
+<div class="toolbar" id="toolbar">
+  <div class="brand">
+    <div class="brand-dot">M+</div>
+    <span>MedScan+</span>
+  </div>
+
+  <div class="toolbar-spacer"></div>
+
+  <!-- Jump to slide -->
+  <button class="btn" onclick="toggleJumpSheet()" title="Jump to Slide (J)">&#9776;</button>
+
+  <!-- Font size -->
+  <div class="control-group">
+    <span class="control-label">FONT</span>
+    <button class="btn" onclick="changeFontSize(-2)" title="Smaller font">&minus;</button>
+    <button class="btn" onclick="changeFontSize(2)" title="Bigger font">+</button>
+  </div>
+
+  <!-- Speed -->
+  <div class="control-group">
+    <span class="control-label">SPEED</span>
+    <input type="range" class="speed-slider" id="speedSlider" min="1" max="10" value="4" oninput="changeSpeed(this.value)">
+    <span class="speed-value" id="speedValue">4</span>
+  </div>
+
+  <!-- Play/Pause -->
+  <button class="btn primary" id="playBtn" onclick="togglePlay()" title="Play / Pause (Space)">&#9654;</button>
+
+  <!-- Reset -->
+  <button class="btn" onclick="resetSpeech()" title="Restart (R)">&#8635;</button>
+
+  <!-- Reading guide -->
+  <button class="btn" id="guideBtn" onclick="toggleGuide()" title="Reading guide line">&#9476;</button>
+
+  <!-- Mirror -->
+  <button class="btn" id="mirrorBtn" onclick="toggleMirror()" title="Mirror mode (M)">&#8652;</button>
+
+  <!-- Fullscreen -->
+  <button class="btn" onclick="toggleFullscreen()" title="Fullscreen (F)">&#9974;</button>
+
+  <!-- Hide UI -->
+  <button class="btn" onclick="toggleUI()" title="Hide UI (H)">&times;</button>
+</div>
+
+<!-- Paused indicator -->
+<div class="paused-indicator" id="pausedIndicator">PAUSED — Press Space to resume</div>
+
+<!-- Reading guide -->
+<div class="reading-guide" id="readingGuide"></div>
+
+<!-- ===== JUMP SHEET ===== -->
+<div class="jump-sheet" id="jumpSheet">
+  <div class="jump-backdrop" onclick="closeJumpSheet()"></div>
+  <div class="jump-panel">
+    <div class="jump-header">
+      <span class="jump-title">Jump to Slide</span>
+      <button class="btn" onclick="closeJumpSheet()">&times;</button>
+    </div>
+    <div class="jump-grid">
+      <button class="jump-btn" onclick="jumpTo('slide-1')">1<small>Introduction</small></button>
+      <button class="jump-btn" onclick="jumpTo('slide-2')">2<small>The Problem</small></button>
+      <button class="jump-btn" onclick="jumpTo('slide-3')">3<small>Why It Matters</small></button>
+      <button class="jump-btn" onclick="jumpTo('slide-4')">4<small>Four Modules</small></button>
+      <button class="jump-btn" onclick="jumpTo('slide-5')">5<small>Find &amp; Verify</small></button>
+      <button class="jump-btn" onclick="jumpTo('slide-6')">6<small>Manage &amp; Recover</small></button>
+      <button class="jump-btn" onclick="jumpTo('slide-7')">7<small>App: Find/Verify</small></button>
+      <button class="jump-btn" onclick="jumpTo('slide-8')">8<small>App: Mng/Rec</small></button>
+      <button class="jump-btn" onclick="jumpTo('slide-9')">9<small>Gov Dashboard</small></button>
+      <button class="jump-btn" onclick="jumpTo('slide-10')">10<small>Sustainability</small></button>
+      <button class="jump-btn" onclick="jumpTo('slide-11')">11<small>Feasibility</small></button>
+      <button class="jump-btn" onclick="jumpTo('slide-12')">12<small>Impact &amp; Closing</small></button>
+    </div>
+    <div class="jump-row">
+      <button class="jump-btn" onclick="jumpTo('qa-section')">Q&amp;A<small>Judges Questions</small></button>
+      <button class="jump-btn" onclick="jumpTo('tips-section')">Tips<small>Preparation</small></button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== SPEECH CONTENT ===== -->
+<div class="speech-container" id="speechContainer">
+  <div class="speech-content" id="speechContent">
+
+    <div class="slide-divider" id="slide-1">
+      <span class="slide-num">SLIDE 1</span>
+      <span class="slide-title">Introduction</span>
+    </div>
+
+    <p class="stage">[ Presentation start ]</p>
+
+    <p>Good morning respected judges and everyone present here.</p>
+
+    <p>Aaj hum aapke saamne ek aisa healthcare solution lekar aaye hain jo <span class="key-phrase">medicine safety, affordability aur medicine wastage</span> — in teeno problems ko ek hi platform par address karta hai.</p>
+
+    <p>Our project is called <span class="title-line">MedScan+ — Smart Medicine Safety and Recovery Platform</span>.</p>
+
+    <p>Sir, hum sabhi jaante hain ki healthcare mein medicine ka role kitna important hai. Lekin medicine sirf khareed lena hi enough nahi hota. Ye bhi zaroori hai ki patient ko <span class="key-phrase">sahi medicine mile</span>, woh use prescribed schedule ke according le aur jo medicine unused bach jaaye, uska responsible management ho.</p>
+
+    <p>Isi complete process ko solve karne ke liye humne MedScan+ design kiya hai. Iska simple concept hai:</p>
+
+    <div class="module-list">
+      <div class="module-item"><span class="module-pill">FIND</span><span>— Medicine kahan available hai?</span></div>
+      <div class="module-item"><span class="module-pill">VERIFY</span><span>— Kya mili hui medicine prescription ke according correct hai?</span></div>
+      <div class="module-item"><span class="module-pill">MANAGE</span><span>— Patient ko medicine kab aur kitni leni hai?</span></div>
+      <div class="module-item"><span class="module-pill">RECOVER</span><span>— Jo medicine unused bach gayi, uska kya hoga?</span></div>
+    </div>
+
+    <p>In four connected modules ke through hum <span class="key-phrase">medicine ki complete journey</span> ko manage karne ka proposal rakhte hain.</p>
+
+    <p class="stage">[ Next slide ]</p>
+
+    <!-- ================= SLIDE 2 ================= -->
+    <div class="slide-divider" id="slide-2">
+      <span class="slide-num">SLIDE 2</span>
+      <span class="slide-title">The Problem</span>
+    </div>
+
+    <p>Sir, sabse pehle hum samajhte hain ki actual problem hai kya.</p>
+
+    <p>India mein medicine management ki problem ko hum <span class="key-phrase">teen major parts</span> mein divide kar sakte hain.</p>
+
+    <span class="point-heading danger">First — Wrong Medicine Errors</span>
+
+    <p>Kai baar doctor prescription par medicine ka naam, strength ya dosage likha hota hai, lekin pharmacy se medicine purchase karte waqt ye verify karna difficult ho sakta hai ki patient ko exactly wahi medicine mili hai ya nahi.</p>
+
+    <p>For example, doctor ne <span class="highlight-stat success">Metformin 500mg</span> prescribe ki hai, lekin patient ko galti se <span class="highlight-stat danger">different strength</span> ka packet mil jaata hai.</p>
+
+    <p>Problem ye hai ki prescription aur purchased medicine ke beech <span class="key-phrase">automatic cross-checking ka system</span> generally available nahi hota.</p>
+
+    <span class="point-heading danger">Second — Massive Medicine Wastage</span>
+
+    <p>Kai households mein treatment complete hone ke baad medicines bach jaati hain.</p>
+
+    <p>Kabhi treatment change ho jaata hai, kabhi patient medicine lena band kar deta hai aur kabhi medicine expiry tak ghar mein padi rehti hai.</p>
+
+    <p>In medicines ka proper tracking aur authorized return mechanism na hone ke karan inhe aksar <span class="key-phrase">normal waste ke saath discard</span> kar diya jaata hai.</p>
+
+    <span class="point-heading danger">Third — Unaffordable Access</span>
+
+    <p>Bahut se patients ko ye information nahi hoti ki unki prescribed medicine kisi nearby government hospital mein <span class="key-phrase">free available</span> hai ya Jan Aushadhi Kendra par comparatively kam price mein mil sakti hai.</p>
+
+    <p>Is wajah se kai baar families unnecessarily <span class="key-phrase">expensive alternatives</span> purchase karti hain.</p>
+
+    <p class="stage">[ Pause — judges ki taraf dekho ]</p>
+
+    <p>Ab in teeno problems ke beech ek common gap hai.</p>
+
+    <p>Aaj medicine ki prescription, medicine purchase, actual consumption aur leftover medicine — ye sab <span class="key-phrase">alag-alag processes</span> hain.</p>
+
+    <p>Humara objective in sabhi processes ko <span class="key-phrase">ek connected digital system</span> mein lana hai.</p>
+
+    <p>And that is where <span class="key-phrase">MedScan+ comes in</span>.</p>
+
+    <p class="stage">[ Next slide ]</p>
+
+    <!-- ================= SLIDE 3 ================= -->
+    <div class="slide-divider" id="slide-3">
+      <span class="slide-num">SLIDE 3</span>
+      <span class="slide-title">Why It Matters — Data</span>
+    </div>
+
+    <p>Sir, ab hum dekhte hain ki ye problem kitni significant hai.</p>
+
+    <p>Humari presentation mein diye gaye research sources ke according:</p>
+
+    <p><span class="highlight-stat danger">3 million+ deaths</span> — WHO ke reference ke according worldwide medication errors se har saal itni deaths report hoti hain.</p>
+
+    <p><span class="highlight-stat">5.2 million</span> — Harvard University study ke reference mein India mein yearly medical injury cases ka figure diya gaya hai, jinmein largely preventable cases include hain.</p>
+
+    <p><span class="highlight-stat">70%</span> — LocalCircles survey ke according Indian households mein khareedi gayi medicines ka itna hissa unused ya discarded ho jaata hai.</p>
+
+    <p>Ab iska <span class="key-phrase">financial aur environmental impact</span> dekhiye.</p>
+
+    <p><span class="highlight-stat danger">38 million</span> Indians ko medicine costs ki wajah se <span class="key-phrase">poverty</span> ka saamna karna pada — presentation mein PHFI aur NSSO data ka reference diya gaya hai.</p>
+
+    <p><span class="highlight-stat">82% households</span> leftover medicines ko simply discard kar dete hain — Bhubaneswar Disposal Study ke reference ke according.</p>
+
+    <p>Aur India mein approximately <span class="highlight-stat danger">484 tonnes</span> biomedical waste <span class="key-phrase">per day</span> generate hota hai, jiska reference CPCB ko diya gaya hai.</p>
+
+    <p>Ab in numbers ka actual meaning samajhiye.</p>
+
+    <p>Ek taraf patients ko medicines afford karne mein difficulty hoti hai, doosri taraf medicines unused rehkar waste hoti hain.</p>
+
+    <p>Aur jab medicines ko improperly discard kiya jaata hai, toh unke active pharmaceutical compounds <span class="key-phrase">water aur soil ko contaminate</span> kar sakte hain. Isse <span class="key-phrase">antimicrobial resistance</span> jaise environmental aur public-health concerns bhi badh sakte hain.</p>
+
+    <p>Sabse important baat: Rajasthan mein medicine wastage ka <span class="key-phrase">state-level tracking system available nahi hai</span>.</p>
+
+    <p>Yaani problem sirf medicines waste hone ki nahi hai, balki humein ye bhi accurately nahi pata ki wastage kahan aur kitni ho rahi hai.</p>
+
+    <p>MedScan+ <span class="key-phrase">isi gap ko address karne ka proposal hai</span>.</p>
+
+    <p class="stage">[ Next slide ]</p>
+
+    <!-- ================= SLIDE 4 ================= -->
+    <div class="slide-divider" id="slide-4">
+      <span class="slide-num">SLIDE 4</span>
+      <span class="slide-title">The Solution — Four Connected Modules</span>
+    </div>
+
+    <p>Sir, ab jab humne problem aur uske impact ko understand kar liya hai, toh hum aate hain apne solution par.</p>
+
+    <p>MedScan+ ek single platform hai jisme <span class="key-phrase">four modules</span> hain — Find, Verify, Manage and Recover.</p>
+
+    <p>Main in chaaron ko ek example ke through explain karna chahunga.</p>
+
+    <p>Maan lijiye ek patient doctor ke paas jaata hai aur doctor usse <span class="highlight-stat success">Metformin 500mg</span> prescribe karte hain.</p>
+
+    <span class="point-heading">1 &nbsp;FIND — Medicine ki availability aur affordability</span>
+
+    <p>Sabse pehle patient MedScan+ mein medicine search karega. App usse batayega ki medicine nearby government hospital ya PHC mein <span class="key-phrase">free available</span> hai ya Jan Aushadhi Kendra aur private pharmacies mein kis price par mil rahi hai.</p>
+
+    <p>Yaani patient ko medicine ke liye unnecessary extra payment nahi karni padegi, agar wahi prescribed medicine kisi legitimate cheaper source par available hai.</p>
+
+    <span class="point-heading">2 &nbsp;VERIFY — Medicine ki correctness</span>
+
+    <p>Ab patient pharmacy se medicine lekar aata hai.</p>
+
+    <p>Yahan MedScan+ ka second module kaam karta hai. Patient doctor ka prescription aur medicine packet scan karega.</p>
+
+    <p>App dono ko compare karega aur medicine name, strength aur dosage mein <span class="highlight-stat danger">mismatch</span> hone par alert karega.</p>
+
+    <p>Iska purpose hai ki medicine use karne se pehle <span class="key-phrase">possible dispensing errors</span> identify kiye ja sakein.</p>
+
+    <span class="point-heading">3 &nbsp;MANAGE — Medicine consumption management</span>
+
+    <p>Jab medicine verify ho jaati hai, toh verified prescription ke according <span class="key-phrase">medicine schedule</span> create hoga.</p>
+
+    <p>Patient ko notifications milengi ki medicine kab leni hai. Woh taken ya missed status bhi update kar sakega. Saath hi expiry aur refill alerts bhi milenge.</p>
+
+    <span class="point-heading">4 &nbsp;RECOVER — Leftover medicine recovery</span>
+
+    <p>Ab maan lijiye patient ka treatment complete ho gaya aur kuch <span class="key-phrase">sealed, unexpired medicine</span> bach gayi.</p>
+
+    <p>Toh patient us medicine ko normal dustbin mein throw karne ke bajay MedScan+ ke through <span class="key-phrase">authorized collection point</span> tak pahucha sakta hai.</p>
+
+    <p>Wahan medicine ki eligibility aur authenticity verify hogi. Applicable rules aur approvals ke according eligible stock reuse ya donation ke liye route ho sakta hai, aur expired ya ineligible stock authorized disposal facility mein jayega.</p>
+
+    <p class="stage">[ Important emphasis ]</p>
+
+    <p>Sir, ye chaar alag-alag features nahi hain. <span class="key-phrase">Ye ek connected lifecycle hai</span>.</p>
+
+    <p>Find se medicine milti hai, Verify se correctness check hoti hai, Manage se consumption track hota hai aur Recover se unused medicine ka responsible management hota hai.</p>
+
+    <p>Isi integration ki wajah se MedScan+ ek <span class="key-phrase">complete medicine management platform</span> banta hai.</p>
+
+    <p class="stage">[ Next slide ]</p>
+
+    <!-- ================= SLIDE 5 ================= -->
+    <div class="slide-divider" id="slide-5">
+      <span class="slide-num">SLIDE 5</span>
+      <span class="slide-title">How It Works — Find &amp; Verify</span>
+    </div>
+
+    <p>Sir, ab main explain karunga ki MedScan+ practically kaise work karega.</p>
+
+    <span class="point-heading">Part 1 &nbsp;FIND — Medicine locate karna</span>
+
+    <p>Sabse pehle patient medicine ka naam aur strength enter karega. For example, Metformin 500mg.</p>
+
+    <p>Uske baad app <span class="key-phrase">three sources</span> check karega.</p>
+
+    <p><span class="key-phrase">First — Government/PHC free medicine stock.</span> App government healthcare facilities mein available free medicines ki information check karega. Rajasthan mein iske liye <span class="highlight-stat success">Mukhya Mantri Nishulk Dawa Yojana (MMNDY)</span> ke saath data integration proposed hai.</p>
+
+    <p><span class="key-phrase">Second — Jan Aushadhi Kendra.</span> Yahan app patient ko prescribed medicine ki availability aur price information provide karega.</p>
+
+    <p><span class="key-phrase">Third — Nearby private pharmacies.</span> Agar medicine government facility ya Jan Aushadhi mein available nahi hai, toh patient nearby pharmacies ke options dekh sakta hai.</p>
+
+    <p>Ab results ko priority ke according show kiya jayega:</p>
+
+    <p><span class="highlight-stat success">Free medicine first</span>, then <span class="highlight-stat">cheapest available option</span>, and then <span class="highlight-stat">nearest location</span>.</p>
+
+    <p>Is slide mein ek sample example diya gaya hai:</p>
+
+    <p>PHC — 2.1 km — <span class="highlight-stat success">FREE</span></p>
+    <p>Jan Aushadhi — 3.5 km — <span class="highlight-stat">&#8377;8</span></p>
+    <p>City Pharmacy — 0.8 km — <span class="highlight-stat">&#8377;42</span></p>
+
+    <p>Yaani patient ko sirf medicine ka naam search karna hai aur app usse available options compare karke dikha dega. Saath hi map directions bhi milengi.</p>
+
+    <span class="point-heading">Part 2 &nbsp;VERIFY — Medicine verify karna</span>
+
+    <p>Ismein sabse pehle patient doctor ke prescription ki photo scan karega ya gallery se upload karega.</p>
+
+    <p>Yahan <span class="key-phrase">OCR technology</span> — Optical Character Recognition — use hogi.</p>
+
+    <p>OCR ka kaam image ke andar likhe text ko digitally readable information mein convert karna hota hai.</p>
+
+    <p>For example, prescription se app ye details extract karega: <span class="key-phrase">Medicine name, Strength, Dosage, Duration</span>.</p>
+
+    <p>Uske baad patient pharmacy se mile medicine packet ko scan karega. App prescription aur medicine packet ki extracted information ko compare karega.</p>
+
+    <p>For example: Doctor ne <span class="highlight-stat success">Metformin 500mg</span> prescribe ki hai, lekin packet par <span class="highlight-stat danger">Metformin 850mg</span> likha hai.</p>
+
+    <p>Toh app <span class="highlight-stat danger">mismatch alert</span> show karega aur patient ko pharmacist se confirm karne ke liye kahega.</p>
+
+    <p>Agar information match karti hai, toh <span class="highlight-stat success">verified match</span> ka status show hoga.</p>
+
+    <p>Is feature ka sabse important benefit ye hai ki patient ko medicine use karne se pehle <span class="key-phrase">ek additional digital safety check</span> milta hai.</p>
+
+    <p>Lekin ek baat clear karna zaroori hai: <span class="key-phrase">OCR aur matching system doctor ya pharmacist ka replacement nahi hoga</span>. Agar prescription unclear ho, information incomplete ho ya koi mismatch aaye, toh final confirmation qualified pharmacist ya doctor se hi li jayegi.</p>
+
+    <p>Is tarah hum technology ko healthcare professionals ki <span class="key-phrase">assistance</span> ke liye use kar rahe hain, unki jagah lene ke liye nahi.</p>
+
+    <p class="stage">[ Next slide ]</p>
+
+    <!-- ================= SLIDE 6 ================= -->
+    <div class="slide-divider" id="slide-6">
+      <span class="slide-num">SLIDE 6</span>
+      <span class="slide-title">How It Works — Manage &amp; Recover</span>
+    </div>
+
+    <p>Sir, ab tak humne dekha ki patient ko medicine kahan milegi aur usse mili hui medicine prescription ke according correct hai ya nahi.</p>
+
+    <span class="point-heading">Part 3 &nbsp;MANAGE — Medicine Schedule</span>
+
+    <p>Jab prescription aur medicine verify ho jaati hai, toh usi verified prescription ke according patient ka medicine schedule create kiya jayega.</p>
+
+    <p>Ismein <span class="key-phrase">five important features</span> hain.</p>
+
+    <p><span class="key-phrase">1. Daily Reminders</span> — Patient ko exact prescribed dose time par notification milega. For example, agar doctor ne medicine morning aur night prescribe ki hai, toh app usi schedule ke according reminders set karega.</p>
+
+    <p><span class="key-phrase">2. Taken/Missed Tracking</span> — Patient ek tap se mark kar sakta hai ki usne medicine le li hai ya dose miss hui hai. Isse ek digital adherence history create hogi, jisse patient aur authorized caregiver treatment routine monitor kar sakenge.</p>
+
+    <p><span class="key-phrase">3. Expiry Alerts</span> — Agar patient ke paas koi medicine stock mein hai aur uski expiry date paas aa rahi hai, toh app advance alert dega.</p>
+
+    <p><span class="key-phrase">4. Refill Alerts</span> — Maan lijiye patient ke paas medicine sirf three days ke liye bachi hai. Toh app refill reminder de sakta hai, taaki patient ki medicine suddenly finish na ho.</p>
+
+    <p><span class="key-phrase">5. Family Mode</span> — Is feature mein ek account se family ke multiple members ki medicine schedules manage ki ja sakengi. For example, koi person apne elderly parents aur children ke medicine schedules bhi track kar sakta hai.</p>
+
+    <p>Yaani ek hi application individual ke saath-saath <span class="key-phrase">family-level medicine management</span> mein bhi help karegi.</p>
+
+    <span class="point-heading">Part 4 &nbsp;RECOVER — Leftover Medicine Recovery</span>
+
+    <p>Sir, ye humare concept ka ek important aur comparatively <span class="key-phrase">different module</span> hai.</p>
+
+    <p>Normally treatment complete hone ke baad jo medicines bachti hain, unka proper recovery mechanism patient ko easily available nahi hota. MedScan+ is process ko organize karne ka proposal deta hai. Ismein <span class="key-phrase">five steps</span> hain.</p>
+
+    <p><span class="key-phrase">Step 1 — Eligibility Check.</span> Sabse pehle medicine ki condition check hogi. Kya medicine sealed hai? Kya woh expired nahi hai? Aur kya uski expiry mein sufficient time remaining hai? Presentation mein <span class="highlight-stat">3–6 months</span> ka eligibility threshold propose kiya gaya hai.</p>
+
+    <p>Yahan sirf sealed aur unexpired hona enough nahi hoga. <span class="key-phrase">Storage conditions, batch, authenticity aur applicable regulatory requirements</span> bhi verify karni hongi.</p>
+
+    <p><span class="key-phrase">Step 2 — Source-based Routing.</span> Medicine kis source se purchase hui thi, uske according collection route decide hoga.</p>
+
+    <p>Private pharmacy se purchased medicine — <span class="key-phrase">authorized collection centre</span>.</p>
+    <p>Government hospital se issued medicine — <span class="key-phrase">concerned government facility</span>.</p>
+    <p>Jan Aushadhi medicines — <span class="key-phrase">future integration, subject to approval</span>.</p>
+
+    <p>Yaani har medicine ko ek hi common route par nahi bheja jayega.</p>
+
+    <p><span class="key-phrase">Step 3 — Nearest Collection Point.</span> Patient ko app par nearest authorized collection point show hoga. Isse patient ko unnecessary travel nahi karna padega.</p>
+
+    <p><span class="key-phrase">Step 4 — Pharmacist Verification.</span> Collection point par pharmacist medicine ko scan aur verify karega. <span class="key-phrase">QR-based digital entry</span> se medicine ka drop-off record create hoga. Isse system mein record rahega ki medicine kis collection point par receive hui aur uska status kya hai.</p>
+
+    <p><span class="key-phrase">Step 5 — Final Routing.</span> Ab medicine verification ke result ke according route hogi.</p>
+
+    <p>Agar medicine applicable regulations ke according reuse ya donation ke liye eligible hai, toh <span class="highlight-stat success">authorized process</span> ke through aage bheji ja sakti hai.</p>
+
+    <p>Aur agar medicine expired, damaged ya otherwise ineligible hai, toh usse <span class="highlight-stat danger">authorized biomedical waste disposal facility</span> mein bheja jayega.</p>
+
+    <p class="stage">[ Emphasis ]</p>
+
+    <p>Sir, humara objective leftover medicines ko dobara market mein <span class="highlight-stat danger">sell karna nahi hai</span>.</p>
+
+    <p>Humara objective hai <span class="key-phrase">safe recovery, proper verification, authorized reuse wherever legally permitted, aur responsible disposal</span>.</p>
+
+    <p>Yaani medicine ka lifecycle patient ke treatment complete hone ke baad bhi responsibly manage ho.</p>
+
+    <p class="stage">[ Next slide ]</p>
+
+    <!-- ================= SLIDE 7 ================= -->
+    <div class="slide-divider" id="slide-7">
+      <span class="slide-num">SLIDE 7</span>
+      <span class="slide-title">Inside the App — Find &amp; Verify</span>
+    </div>
+
+    <p>Sir, ab main aapko batana chahunga ki ye features actual application mein patient ko kaise dikhai denge.</p>
+
+    <span class="point-heading">Left — Find Medicine Screen</span>
+
+    <p>Patient search bar mein Metformin 500mg enter karta hai. Uske saamne three options aate hain:</p>
+
+    <p><span class="highlight-stat success">PHC Sadar — 2.1 km — FREE</span></p>
+    <p><span class="highlight-stat">Jan Aushadhi — 3.5 km — &#8377;8</span></p>
+    <p><span class="highlight-stat">City Pharmacy — 0.8 km — &#8377;42</span></p>
+
+    <p>Patient available options compare karke apni convenience ke according medicine source select kar sakta hai.</p>
+
+    <p>Yahan humne interface ko <span class="key-phrase">simple</span> rakha hai, taaki user ko complicated medical information samajhne ki zaroorat na pade.</p>
+
+    <span class="point-heading">Middle — Verify Medicine Screen</span>
+
+    <p>Ab patient prescription aur medicine packet scan karta hai. Screen par dono ki information <span class="key-phrase">side by side</span> show hoti hai.</p>
+
+    <p>Example mein doctor ne <span class="highlight-stat success">Metformin 500mg</span> prescribe ki hai aur packet par bhi Metformin 500mg hi show ho raha hai. Toh application <span class="highlight-stat success">verified match</span> display karta hai.</p>
+
+    <p>Agar mismatch hota hai, toh <span class="highlight-stat danger">red alert</span> show hoga aur pharmacist se confirmation lene ko kaha jayega.</p>
+
+    <span class="point-heading">Right — User Experience</span>
+
+    <p>Is screen ka main purpose hai ki patient ko decision lene ke liye baar-baar different applications use na karni padein. <span class="key-phrase">Search, scan aur verification ka process minimum steps mein complete ho</span>.</p>
+
+    <p>Humne <span class="highlight-stat success">green</span> aur <span class="highlight-stat danger">red</span> visual indicators ka use bhi propose kiya hai. Green match ko indicate karega aur red possible mismatch ko.</p>
+
+    <p>Isse <span class="key-phrase">low digital literacy</span> wale users ko bhi result samajhne mein help milegi.</p>
+
+    <p>Yaani MedScan+ sirf technically functional nahi, balki <span class="key-phrase">easy-to-use application</span> bhi banne ke liye designed hai.</p>
+
+    <p class="stage">[ Next slide ]</p>
+
+    <!-- ================= SLIDE 8 ================= -->
+    <div class="slide-divider" id="slide-8">
+      <span class="slide-num">SLIDE 8</span>
+      <span class="slide-title">Inside the App — Manage &amp; Recover</span>
+    </div>
+
+    <span class="point-heading">Left — Today's Schedule</span>
+
+    <p>Ye screen patient ko ek simple <span class="key-phrase">to-do list</span> ki tarah medicine schedule dikhati hai. For example:</p>
+
+    <p>Metformin 500mg — <span class="highlight-stat">8:00 AM</span></p>
+    <p>Vitamin D3 — <span class="highlight-stat">2:00 PM</span></p>
+    <p>Metformin 500mg — <span class="highlight-stat">9:00 PM</span></p>
+
+    <p>Patient medicine lene ke baad <span class="key-phrase">tick mark</span> kar sakta hai. Agar koi dose miss hoti hai, toh woh bhi tracking mein record ho sakti hai.</p>
+
+    <p>Neeche refill alert show ho raha hai ki Metformin ka stock <span class="highlight-stat">three days</span> mein finish hone wala hai.</p>
+
+    <p>Yaani patient ko apni medicine timing aur stock dono manage karne mein help milegi.</p>
+
+    <span class="point-heading">Right — Recover Medicine</span>
+
+    <p>Ab is screen mein patient ke paas available leftover medicine ki details show hoti hain.</p>
+
+    <p>Example mein <span class="highlight-stat success">Vitamin D3 ki sealed strip</span> hai aur uski expiry <span class="highlight-stat">eight months away</span> hai.</p>
+
+    <p>System pehle eligibility information show karega. Uske baad nearest collection point display hoga — example mein <span class="key-phrase">PHC Sadar Pharmacy, 2.1 km</span>.</p>
+
+    <p>Patient jab collection point par medicine drop karega, toh <span class="key-phrase">QR scan</span> ke through pharmacist uska receipt confirmation karega. Isse digital drop-off record create ho jayega.</p>
+
+    <p class="stage">[ Pause ]</p>
+
+    <p>Sir, yahan ek important advantage hai.</p>
+
+    <p>Patient ko collection centre tak pahunchne se pehle hi <span class="key-phrase">basic eligibility information</span> mil jaati hai. Isse ineligible medicines lekar unnecessary trips karne ki possibility kam ho sakti hai. Aur pharmacist ke liye bhi digital record maintain karna easier ho jaata hai.</p>
+
+    <p>Yaani application ke chaaron modules mein <span class="key-phrase">ek consistent interface</span> rahega, jisse patient ko har feature use karne ke liye naya system seekhne ki zaroorat nahi padegi.</p>
+
+    <p class="stage">[ Next slide ]</p>
+
+    <!-- ================= SLIDE 9 ================= -->
+    <div class="slide-divider" id="slide-9">
+      <span class="slide-num">SLIDE 9</span>
+      <span class="slide-title">For Government — A Live Dashboard</span>
+    </div>
+
+    <p>Sir, ab hum apne solution ke ek aur important stakeholder ki baat karte hain — <span class="key-phrase">Government</span>.</p>
+
+    <p>MedScan+ sirf individual patients ke liye nahi, balki <span class="key-phrase">government healthcare administration</span> ke liye bhi useful ho sakta hai.</p>
+
+    <p>Hum Health Department aur PHC officials ke liye ek <span class="key-phrase">centralized dashboard</span> propose kar rahe hain. Is dashboard mein four types ki information available ho sakti hai.</p>
+
+    <p><span class="key-phrase">1. Medication Safety</span> — Kis area mein kitne medicine mismatch alerts generate ho rahe hain, ye officials monitor kar sakenge. For example, agar kisi particular area mein repeated mismatches report ho rahe hain, toh department us issue ki investigation aur corrective action plan kar sakta hai.</p>
+
+    <p><span class="key-phrase">2. Recovery Volume</span> — Kitni leftover medicines collection points par receive hui hain, kitni authorized reuse/donation process mein gayi hain aur kitni disposal facility mein route hui hain — iska data maintain ho sakta hai.</p>
+
+    <p><span class="key-phrase">3. Wastage Hotspots</span> — Block-wise data se identify kiya ja sakta hai ki kis area mein medicine wastage comparatively zyada ho rahi hai. Uske according awareness campaigns aur collection facilities plan ki ja sakti hain.</p>
+
+    <p><span class="key-phrase">4. Policy-Ready Data</span> — Ye data future government health planning aur <span class="key-phrase">MMNDY ke better management</span> mein support provide kar sakta hai.</p>
+
+    <p>Ab Rajasthan ke context mein iska importance samajhiye.</p>
+
+    <p>Rajasthan mein already <span class="highlight-stat success">Mukhya Mantri Nishulk Dawa Yojana</span> operate karti hai, jiske through government healthcare facilities mein free medicines provide kiye jaate hain.</p>
+
+    <p>MedScan+ ka proposal is existing ecosystem ke saath ek <span class="key-phrase">digital tracking aur medicine management layer</span> add karna hai.</p>
+
+    <p>Yaani hum government ko ek completely new physical infrastructure create karne ke liye nahi keh rahe. Hum <span class="key-phrase">existing healthcare infrastructure ke saath digital integration</span> ka opportunity provide kar rahe hain.</p>
+
+    <p>Our vision is not just to help individual patients, but also to make <span class="key-phrase">medicine management more data-driven</span> at the government level.</p>
+
+    <p class="stage">[ Next slide ]</p>
+
+    <!-- ================= SLIDE 10 ================= -->
+    <div class="slide-divider" id="slide-10">
+      <span class="slide-num">SLIDE 10</span>
+      <span class="slide-title">Sustainability — How Will MedScan+ Earn?</span>
+    </div>
+
+    <p>Sir, kisi bhi innovative idea ko long-term successful banane ke liye sirf problem solve karna enough nahi hota. Uska <span class="key-phrase">financially sustainable</span> hona bhi zaroori hai.</p>
+
+    <p>Isliye humne MedScan+ ke liye <span class="key-phrase">four-part revenue model</span> propose kiya hai.</p>
+
+    <span class="point-heading">1 &nbsp;B2G — Business to Government</span>
+
+    <p>Ismein hum government departments, PHCs aur Jan Aushadhi network ke saath partnerships propose karte hain.</p>
+
+    <p>Government ko medicine recovery network, digital tracking aur data-based management facilities provide karne ke liye <span class="key-phrase">partnership ya service contracts</span> ho sakte hain.</p>
+
+    <p>Yaani government ko existing healthcare system ki efficiency improve karne mein support milega aur platform ko institutional revenue generate karne ka opportunity milega.</p>
+
+    <span class="point-heading">2 &nbsp;B2B — Business to Business (Pharmacies)</span>
+
+    <p>Hum pharmacy chains ke saath bhi partnership kar sakte hain.</p>
+
+    <p>MedScan+ ka medicine mismatch verification system pharmacies ke existing software ke saath <span class="key-phrase">API integration</span> ke through provide kiya ja sakta hai.</p>
+
+    <p>Iske alawa Find section mein <span class="highlight-stat">sponsored pharmacy listings</span> bhi revenue ka source ho sakti hain.</p>
+
+    <p>Lekin sponsored listing hone ke bawajood <span class="key-phrase">medicine availability, price aur patient safety ko priority dena</span> zaroori hoga.</p>
+
+    <span class="point-heading">3 &nbsp;B2B — Insurance Companies</span>
+
+    <p>Insurance companies ke saath bhi partnership ka opportunity hai.</p>
+
+    <p>Platform par available medication adherence information, appropriate <span class="key-phrase">consent aur privacy safeguards</span> ke saath, insurance companies ko aggregated insights provide kar sakti hai.</p>
+
+    <p>Isse unhe treatment adherence patterns aur healthcare risk assessment ko better understand karne mein help milegi.</p>
+
+    <span class="point-heading">4 &nbsp;B2C — Patients and Families</span>
+
+    <p>Humara basic application patients ke liye <span class="highlight-stat success">FREE</span> rahega.</p>
+
+    <p>Lekin jo families multiple members ke medicine schedules, family tracking aur additional management features use karna chahti hain, unke liye <span class="highlight-stat">premium subscription model</span> introduce kiya ja sakta hai.</p>
+
+    <p class="stage">[ Emphasis ]</p>
+
+    <p>Sir, humara objective ye hai ki <span class="key-phrase">basic healthcare safety features financial barriers ki wajah se kisi patient se door na rahein</span>.</p>
+
+    <p>Isliye core application free rakhte hue institutional partnerships aur optional premium services se platform ko financially sustainable banane ka proposal hai.</p>
+
+    <p class="stage">[ Next slide ]</p>
+
+    <!-- ================= SLIDE 11 ================= -->
+    <div class="slide-divider" id="slide-11">
+      <span class="slide-num">SLIDE 11</span>
+      <span class="slide-title">Feasibility — Can We Actually Build It?</span>
+    </div>
+
+    <p>Sir, ab sabse important question aata hai. Kya MedScan+ practically implement kiya ja sakta hai?</p>
+
+    <p>Humne apne concept ko <span class="key-phrase">software-first approach</span> par design kiya hai.</p>
+
+    <p>Iska matlab hai ki initial implementation ke liye humein kisi expensive hardware, sensors ya completely new physical infrastructure ki requirement nahi hogi. Iske <span class="key-phrase">four major reasons</span> hain.</p>
+
+    <p><span class="key-phrase">First — No New Hardware Requirement.</span> MedScan+ ek software-based mobile application aur administrative dashboard ke through operate karega. Isse initial development aur pilot implementation relatively <span class="highlight-stat success">low-cost</span> rakha ja sakta hai.</p>
+
+    <p><span class="key-phrase">Second — Existing Public Medicine Data.</span> Jan Aushadhi ki medicines ki public information already available hai. Presentation mein <span class="highlight-stat success">2,047 medicines</span> ki list ka reference diya gaya hai. Is data ko application mein integrate karke medicine search aur availability system develop kiya ja sakta hai.</p>
+
+    <p><span class="key-phrase">Third — Government Data Integration.</span> Rajasthan ki Mukhya Mantri Nishulk Dawa Yojana ke medicine stock aur availability data ko <span class="key-phrase">official partnership</span> ke through integrate karna proposed hai. Isse patient ko government facilities mein available medicines ki information mil sakegi.</p>
+
+    <p><span class="key-phrase">Fourth — Existing Technology.</span> Prescription aur medicine packet scanning ke liye OCR technology use kiya ja sakti hai. Ye technology already available hai, isliye humein OCR technology scratch se develop karne ki requirement nahi hogi.</p>
+
+    <p>Saath hi existing <span class="key-phrase">PHCs aur Jan Aushadhi Kendras</span> ko potential integration points ke roop mein use kiya ja sakta hai.</p>
+
+    <span class="point-heading">Phased Rollout Plan</span>
+
+    <p>Hum MedScan+ ko ek saath poore Rajasthan mein implement karne ke bajay <span class="key-phrase">three phases</span> mein launch karne ka proposal rakhte hain.</p>
+
+    <p><span class="highlight-stat success">Phase 1 — Pilot: 6 Months.</span> Sabse pehle ek block ke 2–3 PHCs mein pilot implementation ki jayegi. Is phase mein hum app ki functionality, medicine verification, availability data aur recovery process ko practically test karenge. Isse humein pata chalega ki actual ground level par system kitna effective hai aur kahan improvements ki zaroorat hai.</p>
+
+    <p><span class="highlight-stat success">Phase 2 — District Expansion: 1 Year.</span> Pilot successful hone ke baad district-wide expansion ki jayegi. Ismein additional healthcare facilities aur Jan Aushadhi Kendras ke saath integration expand karne ka target hoga.</p>
+
+    <p><span class="highlight-stat success">Phase 3 — State-wide Scaling: 2 Years.</span> Final phase mein Rajasthan ke multiple districts mein implementation expand karte hue state-wide MMNDY integration ka target rakha jayega.</p>
+
+    <p>Yaani humara approach hai: <span class="key-phrase">First validate, then expand, and finally scale</span>.</p>
+
+    <p>Isse implementation risks aur unnecessary initial expenditure ko control karne mein help milegi.</p>
+
+    <p class="stage">[ Next slide ]</p>
+
+    <!-- ================= SLIDE 12 ================= -->
+    <div class="slide-divider" id="slide-12">
+      <span class="slide-num">SLIDE 12</span>
+      <span class="slide-title">Impact — What Changes If MedScan+ Is Built?</span>
+    </div>
+
+    <p>Sir, ab main apni presentation ko conclude karne se pehle ye explain karna chahunga ki agar MedScan+ successfully implement hota hai, toh iska impact kya hoga.</p>
+
+    <p>Humne <span class="key-phrase">six major impact areas</span> identify kiye hain.</p>
+
+    <p><span class="key-phrase">1. Fewer Preventable Harms</span> — Prescription aur medicine packet ke beech mismatch ko identify karke patients ko possible medication errors se bachane mein help mil sakti hai.</p>
+
+    <p><span class="key-phrase">2. Less Medicine Wastage</span> — Jo sealed aur eligible medicines unused bach jaati hain, unhe authorized recovery process ke through waste hone se bachaya ja sakta hai.</p>
+
+    <p><span class="key-phrase">3. Lower Household Cost</span> — Patients ko government facilities aur Jan Aushadhi Kendras mein available legitimate affordable medicine options ki information milegi. Isse families ke out-of-pocket medicine expenses reduce karne mein help mil sakti hai.</p>
+
+    <p><span class="key-phrase">4. New Income Opportunities for SHGs</span> — Self Help Groups ko authorized collection-point operations aur verification support mein involve karne ka proposal hai. Isse local women ke liye additional income opportunities create ki ja sakti hain.</p>
+
+    <p><span class="key-phrase">5. Real Policy Data</span> — Government ko block-level medicine mismatch, recovery aur wastage patterns ka digital data mil sakta hai. Isse future healthcare planning aur resource allocation better ho sakta hai.</p>
+
+    <p><span class="key-phrase">6. Safer Disposal</span> — Expired aur ineligible medicines ko normal drains ya dustbins mein discard karne ke bajay authorized biomedical waste disposal system tak route kiya ja sakega.</p>
+
+    <p>Yaani iska benefit sirf patient tak limited nahi rahega, balki <span class="key-phrase">environment aur public healthcare administration</span> tak extend hoga.</p>
+
+    <span class="point-heading">Closing Statement</span>
+
+    <p class="stage">[ Yahan speed thodi slow rakhna aur judges ki taraf dekhna ]</p>
+
+    <p>Sir, humne MedScan+ ko design karte waqt ek simple question consider kiya:</p>
+
+    <p>Jab hum kisi patient ko medicine dete hain, toh kya humari responsibility sirf medicine provide karne tak hi limited honi chahiye?</p>
+
+    <p>Ya humein ye bhi ensure karna chahiye ki patient ko <span class="key-phrase">correct medicine mile</span>, woh usse <span class="key-phrase">properly manage kar sake</span> aur jo medicine unused bach jaaye, uska <span class="key-phrase">responsible management</span> ho?</p>
+
+    <p>Humara maanna hai ki <span class="key-phrase">medicine management ki responsibility uske purchase par end nahi honi chahiye</span>.</p>
+
+    <p>It should continue <span class="key-phrase">throughout the complete medicine lifecycle</span>.</p>
+
+    <p>And that is the vision behind MedScan+.</p>
+
+    <div class="tagline">
+      Find the right medicine.<br>
+      Verify before use.<br>
+      Manage every dose.<br>
+      Recover what remains.
+    </div>
+
+    <p class="thanks">Thank you!</p>
+
+    <div class="end-divider">— END OF SPEECH —</div>
+
+    <!-- ================= Q&A SECTION ================= -->
+    <div class="slide-divider" id="qa-section">
+      <span class="slide-num">AFTER PRESENTATION</span>
+      <span class="slide-title">Judges ke Possible Questions — Q&amp;A Prep</span>
+    </div>
+
+    <p class="stage">[ Ye section pitch ke baad judges ke questions ke liye hai ]</p>
+
+    <span class="point-heading">Technical Questions</span>
+
+    <div class="qa-card">
+      <div class="qa-q">Q1 — OCR prescription ko accurately kaise read karega?</div>
+      <div class="qa-a">"Sir, hum OCR technology ke through prescription image se text extract karenge. Uske baad extracted information ko medicine database ke against process kiya jayega. Agar handwriting unclear hai ya <span class="key-phrase">confidence score low hai</span>, toh app automatic verification complete nahi karega aur manual pharmacist confirmation maangega."</div>
+    </div>
+
+    <div class="qa-card">
+      <div class="qa-q">Q2 — Agar doctor ki handwriting samajh nahi aayi toh?</div>
+      <div class="qa-a">"Sir, hum is situation ko consider kar rahe hain. System <span class="key-phrase">unclear prescription ko automatically approve nahi karega</span>. Patient ko pharmacist ya doctor se confirmation lene ke liye prompt kiya jayega. Patient safety ko priority di jayegi."</div>
+    </div>
+
+    <div class="qa-card">
+      <div class="qa-q">Q3 — Medicine packet aur prescription match hone ka kya matlab hai? Kya medicine 100% safe hai?</div>
+      <div class="qa-a">"Sir, nahi. Matching ka matlab sirf itna hai ki scanned medicine ki available details prescription se match kar rahi hain. Ye medicine ki <span class="key-phrase">authenticity, storage quality ya clinical suitability ki 100% guarantee nahi hai</span>. Isliye pharmacist verification aur professional medical advice important rahegi."</div>
+    </div>
+
+    <span class="point-heading">Recovery Module Questions</span>
+
+    <div class="qa-card">
+      <div class="qa-q">Q4 — Kya leftover medicines ko kisi doosre patient ko diya ja sakta hai?</div>
+      <div class="qa-a">"Sir, hum direct patient-to-patient medicine transfer propose nahi kar rahe hain. Pehle medicine ki <span class="key-phrase">authenticity, packaging, storage conditions, batch, expiry aur applicable regulatory requirements</span> verify hongi. Sirf legally eligible medicines hi authorized reuse ya donation process mein ja sakengi. Baaki medicines authorized disposal system mein jayengi."</div>
+    </div>
+
+    <div class="qa-card">
+      <div class="qa-q">Q5 — Expired medicine ka kya hoga?</div>
+      <div class="qa-a">"Sir, expired medicines <span class="key-phrase">reuse ke liye eligible nahi hongi</span>. Unhe authorized biomedical waste management facility mein prescribed disposal procedure ke according route kiya jayega."</div>
+    </div>
+
+    <div class="qa-card">
+      <div class="qa-q">Q6 — Agar medicine strip open ho toh?</div>
+      <div class="qa-a">"Sir, recovery ke liye humara proposed eligibility system <span class="key-phrase">sealed packaging ko priority deta hai</span>. Open ya damaged packaging wali medicine ko reuse ke liye accept nahi kiya jayega aur applicable disposal procedure follow hoga."</div>
+    </div>
+
+    <span class="point-heading">Government &amp; Implementation Questions</span>
+
+    <div class="qa-card">
+      <div class="qa-q">Q7 — Government apna data tumhare saath kyun share karegi?</div>
+      <div class="qa-a">"Sir, hum direct unrestricted data access assume nahi kar rahe hain. Iske liye concerned government departments ke saath <span class="key-phrase">formal partnership aur data-sharing agreement</span> ki requirement hogi. Humara proposal government ko additional digital tracking aur monitoring facility provide karna hai."</div>
+    </div>
+
+    <div class="qa-card">
+      <div class="qa-q">Q8 — Agar PHC mein medicine available show ho rahi hai lekin actual stock khatam ho gaya toh?</div>
+      <div class="qa-a">"Sir, is problem ko solve karne ke liye <span class="key-phrase">stock availability data ko regular update</span> karna hoga. Ideally, inventory system ke saath integration hoga, taaki patient ko updated availability mile. Agar live integration possible nahi ho, toh <span class="key-phrase">last updated time clearly display</span> karenge."</div>
+    </div>
+
+    <div class="qa-card">
+      <div class="qa-q">Q9 — Rajasthan mein ise kaise start karoge?</div>
+      <div class="qa-a">"Sir, hum <span class="key-phrase">ek block ke 2–3 PHCs se pilot</span> start karne ka proposal rakhte hain. Pehle medicine availability, verification aur management modules validate honge. Recovery module ke liye authorized collection partners aur required approvals establish karne ke baad controlled pilot kiya jayega."</div>
+    </div>
+
+    <span class="point-heading">Business Model Questions</span>
+
+    <div class="qa-card">
+      <div class="qa-q">Q10 — Agar application free hai toh revenue kaise generate hoga?</div>
+      <div class="qa-a">"Sir, humara business model sirf individual users par dependent nahi hai. <span class="key-phrase">Government partnerships, pharmacy API integration, institutional contracts aur optional family premium subscription</span> humare proposed revenue sources hain."</div>
+    </div>
+
+    <div class="qa-card">
+      <div class="qa-q">Q11 — Pharmacies sponsored listing ke liye payment karengi, toh patient ko expensive medicine suggest nahi hogi?</div>
+      <div class="qa-a">"Sir, sponsored listings ko <span class="key-phrase">clearly label kiya jayega</span>. Ranking ka primary objective <span class="key-phrase">affordability aur availability</span> rahega, na ki payment ke basis par medicine ko recommend karna. Patient ko legitimate alternatives compare karne ki freedom milegi."</div>
+    </div>
+
+    <span class="point-heading">Competition &amp; Uniqueness</span>
+
+    <div class="qa-card">
+      <div class="qa-q">Q12 — Market mein medicine reminder applications already available hain. Tumhara idea different kaise hai?</div>
+      <div class="qa-a">"Sir, existing reminder applications generally medicine consumption tracking par focus karti hain. MedScan+ ka approach broader hai. Hum <span class="key-phrase">medicine search, prescription-to-packet verification, consumption management aur leftover medicine recovery</span> ko ek connected platform mein integrate kar rahe hain. Humara differentiation individual features mein nahi, balki <span class="key-phrase">unke integration mein hai</span>."</div>
+    </div>
+
+    <!-- ================= TIPS SECTION ================= -->
+    <div class="slide-divider" id="tips-section">
+      <span class="slide-num">BEFORE PRESENTATION</span>
+      <span class="slide-title">Preparation Checklist &amp; Tips</span>
+    </div>
+
+    <div class="tip-card">
+      <div class="tip-title">5 Data Points — Judges se pehle verify karna</div>
+      <div class="tip-body">
+        <strong>3M+ deaths</strong> — WHO ka exact report aur definition<br>
+        <strong>5.2M cases</strong> — Harvard study ka exact title<br>
+        <strong>70% wastage</strong> — LocalCircles survey ka sample aur year<br>
+        <strong>82% households</strong> — Bhubaneswar study ka exact scope<br>
+        <strong>484 tonnes/day</strong> — CPCB figure aur biomedical waste ki definition
+      </div>
+    </div>
+
+    <div class="tip-card">
+      <div class="tip-title">Important Distinctions — Credibility ke liye</div>
+      <div class="tip-body">
+        &bull; MMNDY, Jan Aushadhi aur PHC integration abhi <strong>proposed partnerships hain</strong>, confirmed integrations nahi.<br>
+        &bull; Recovery ke through medicines ka reuse automatic nahi hoga. <strong>Applicable legal approvals aur safety verification required hain.</strong><br>
+        &bull; Slide 10 ke revenue models <strong>proposed hain</strong>, existing revenue ya confirmed contracts nahi.<br>
+        &bull; Slide 11 ka timeline <strong>proposed rollout plan hai</strong>, completed implementation nahi.
+      </div>
+    </div>
+
+    <div class="tip-card">
+      <div class="tip-title">Presentation kaise deni hai — Recommendations</div>
+      <div class="tip-body">
+        &bull; Slides ko word-to-word read mat karna. Har slide ka concept samajhkar explain karna.<br>
+        &bull; <strong>Slide 4</strong> par chaar modules ko ek hi patient example se connect karna.<br>
+        &bull; <strong>Slide 5 aur 6</strong> par technical working detail mein explain karna — wahi solution ka core hai.<br>
+        &bull; <strong>Slide 9</strong> par government ke benefits highlight karna.<br>
+        &bull; <strong>Slide 10 aur 11</strong> par ye prove karna ki idea financially aur practically implement ho sakta hai.<br>
+        &bull; <strong>Slide 12</strong> par strong closing dena.<br><br>
+        Sabse important: Tumhara strongest argument ye hai ki MedScan+ medicine ki sirf purchase ya consumption ko nahi, balki <strong>uski complete journey ko address karta hai</strong>. Isi baat ko poori presentation mein consistent rakhna.
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ===== PROGRESS BAR ===== -->
+<div class="progress-bar">
+  <div class="progress-fill" id="progressFill"></div>
+</div>
+
+<script>
+// ===== STATE =====
+let isPlaying = false;
+let scrollSpeed = 4;
+let fontSize = 32;
+let scrollInterval = null;
+let isMirrored = false;
+let guideActive = false;
+
+const container = document.getElementById('speechContainer');
+const playBtn = document.getElementById('playBtn');
+const speedSlider = document.getElementById('speedSlider');
+const speedValue = document.getElementById('speedValue');
+const progressFill = document.getElementById('progressFill');
+const toolbar = document.getElementById('toolbar');
+const pausedIndicator = document.getElementById('pausedIndicator');
+const readingGuide = document.getElementById('readingGuide');
+const guideBtn = document.getElementById('guideBtn');
+const jumpSheet = document.getElementById('jumpSheet');
+
+// ===== START SPEECH =====
+function startSpeech() {
+  document.getElementById('startOverlay').classList.add('hidden');
+  setTimeout(() => {
+    container.scrollTop = 0;
+    updateProgress();
+  }, 400);
+}
+
+// ===== PLAY / PAUSE =====
+function togglePlay() {
+  isPlaying = !isPlaying;
+  if (isPlaying) {
+    playBtn.innerHTML = '&#10074;&#10074;';
+    pausedIndicator.classList.remove('active');
+    startScrolling();
+  } else {
+    playBtn.innerHTML = '&#9654;';
+    pausedIndicator.classList.add('active');
+    stopScrolling();
+  }
+}
+
+// ===== AUTO SCROLL =====
+function startScrolling() {
+  if (scrollInterval) clearInterval(scrollInterval);
+  const interval = Math.max(8, 55 - (scrollSpeed * 5));
+  const step = Math.max(1, Math.floor(scrollSpeed / 2.5));
+
+  scrollInterval = setInterval(() => {
+    container.scrollTop += step;
+    updateProgress();
+
+    if (container.scrollTop + container.clientHeight >= container.scrollHeight - 4) {
+      stopScrolling();
+      isPlaying = false;
+      playBtn.innerHTML = '&#10003;';
+      pausedIndicator.classList.remove('active');
+    }
+  }, interval);
+}
+
+function stopScrolling() {
+  if (scrollInterval) {
+    clearInterval(scrollInterval);
+    scrollInterval = null;
+  }
+}
+
+// ===== SPEED =====
+function changeSpeed(val) {
+  scrollSpeed = parseInt(val);
+  speedValue.textContent = scrollSpeed;
+  if (isPlaying) {
+    stopScrolling();
+    startScrolling();
+  }
+}
+
+// ===== FONT SIZE =====
+function changeFontSize(delta) {
+  fontSize = Math.max(20, Math.min(60, fontSize + delta));
+  document.getElementById('speechContent').style.fontSize = fontSize + 'px';
+  updateProgress();
+}
+
+// ===== PROGRESS =====
+function updateProgress() {
+  const max = container.scrollHeight - container.clientHeight;
+  const pct = max > 0 ? (container.scrollTop / max) * 100 : 0;
+  progressFill.style.width = pct + '%';
+}
+
+// ===== RESET =====
+function resetSpeech() {
+  stopScrolling();
+  isPlaying = false;
+  playBtn.innerHTML = '&#9654;';
+  pausedIndicator.classList.remove('active');
+  container.scrollTop = 0;
+  updateProgress();
+  showToast('Speech reset to Slide 1');
+}
+
+// ===== JUMP SHEET =====
+function toggleJumpSheet() {
+  jumpSheet.classList.toggle('open');
+}
+
+function closeJumpSheet() {
+  jumpSheet.classList.remove('open');
+}
+
+function jumpTo(id) {
+  closeJumpSheet();
+  if (isPlaying) togglePlay();
+  const el = document.getElementById(id);
+  if (el) {
+    container.scrollTo({ top: Math.max(0, el.offsetTop - 90), behavior: 'smooth' });
+  }
+}
+
+// ===== MIRROR =====
+function toggleMirror() {
+  isMirrored = !isMirrored;
+  document.body.classList.toggle('mirror', isMirrored);
+  document.getElementById('mirrorBtn').classList.toggle('active', isMirrored);
+  showToast(isMirrored ? 'Mirror mode ON' : 'Mirror mode OFF');
+}
+
+// ===== READING GUIDE =====
+function toggleGuide() {
+  guideActive = !guideActive;
+  readingGuide.classList.toggle('active', guideActive);
+  guideBtn.classList.toggle('active', guideActive);
+}
+
+// ===== FULLSCREEN =====
+function toggleFullscreen() {
+  if (!document.fullscreenElement) {
+    document.documentElement.requestFullscreen().catch(() => {});
+  } else {
+    document.exitFullscreen();
+  }
+}
+
+// ===== HIDE UI =====
+let uiHidden = false;
+function toggleUI() {
+  uiHidden = !uiHidden;
+  toolbar.classList.toggle('hidden', uiHidden);
+  pausedIndicator.style.top = uiHidden ? '20px' : '70px';
+}
+
+// ===== TOAST =====
+function showToast(msg) {
+  let toast = document.getElementById('toast');
+  if (!toast) {
+    toast = document.createElement('div');
+    toast.id = 'toast';
+    toast.style.cssText = 'position:fixed;bottom:30px;left:50%;transform:translateX(-50%);background:var(--surface);color:var(--accent);padding:10px 20px;border-radius:20px;font-size:13px;font-weight:600;z-index:400;border:1px solid var(--accent);transition:opacity 0.3s;opacity:0;';
+    document.body.appendChild(toast);
+  }
+  toast.textContent = msg;
+  toast.style.opacity = '1';
+  clearTimeout(toast._timer);
+  toast._timer = setTimeout(() => { toast.style.opacity = '0'; }, 2000);
+}
+
+// ===== KEYBOARD SHORTCUTS =====
+document.addEventListener('keydown', (e) => {
+  const overlay = document.getElementById('startOverlay');
+  if (overlay && !overlay.classList.contains('hidden')) {
+    if (e.code === 'Space' || e.code === 'Enter') {
+      e.preventDefault();
+      startSpeech();
+    }
+    return;
+  }
+
+  if (jumpSheet.classList.contains('open')) {
+    if (e.code === 'Escape' || e.code === 'Space') {
+      e.preventDefault();
+      closeJumpSheet();
+    }
+    return;
+  }
+
+  switch(e.code) {
+    case 'Space':
+      e.preventDefault();
+      togglePlay();
+      break;
+    case 'ArrowUp':
+      e.preventDefault();
+      speedSlider.value = Math.min(10, parseInt(speedSlider.value) + 1);
+      changeSpeed(speedSlider.value);
+      break;
+    case 'ArrowDown':
+      e.preventDefault();
+      speedSlider.value = Math.max(1, parseInt(speedSlider.value) - 1);
+      changeSpeed(speedSlider.value);
+      break;
+    case 'Equal':
+    case 'NumpadAdd':
+      e.preventDefault();
+      changeFontSize(2);
+      break;
+    case 'Minus':
+    case 'NumpadSubtract':
+      e.preventDefault();
+      changeFontSize(-2);
+      break;
+    case 'KeyH':
+      toggleUI();
+      break;
+    case 'KeyF':
+      toggleFullscreen();
+      break;
+    case 'KeyR':
+      resetSpeech();
+      break;
+    case 'KeyM':
+      toggleMirror();
+      break;
+    case 'KeyG':
+      toggleGuide();
+      break;
+    case 'KeyJ':
+      toggleJumpSheet();
+      break;
+  }
+});
+
+// Manual scroll updates progress
+container.addEventListener('scroll', updateProgress);
+
+// Initial progress
+updateProgress();
+
+// Touch anywhere on speech area to play/pause (mobile friendly)
+container.addEventListener('click', (e) => {
+  if (e.target.closest('.btn') || e.target.closest('.jump-btn')) return;
+  togglePlay();
+});
+</script>
+
+</body>
+</html>
